@@ -3,13 +3,14 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import struct
 from datetime import timedelta
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .const import DOMAIN, SENSOR_DEFINITIONS
+from .const import DOMAIN, ENERGY_SENSOR_DEFINITIONS, SENSOR_DEFINITIONS
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -18,6 +19,19 @@ def _decode_float32(registers: list[int]) -> float:
     """Convert two 16-bit Modbus registers to a float32 value."""
     raw = struct.pack(">HH", registers[0], registers[1])
     return struct.unpack(">f", raw)[0]
+
+
+def _decode_float64(registers: list[int]) -> float:
+    """Decode a nonnegative energy counter, big endian, high word first."""
+    if len(registers) != 4 or any(
+        type(register) is not int or not 0 <= register <= 0xFFFF
+        for register in registers
+    ):
+        raise ValueError("Expected exactly four unsigned 16-bit registers")
+    value = struct.unpack(">d", struct.pack(">HHHH", *registers))[0]
+    if not math.isfinite(value) or value < 0:
+        raise ValueError("Energy counter must be finite and nonnegative")
+    return value
 
 
 def _slave_kwarg(slave: int) -> dict:
@@ -108,5 +122,24 @@ class PAC2200Coordinator(DataUpdateCoordinator):
             except Exception as exc:
                 _LOGGER.warning("Exception reading register %s: %s", address, exc)
                 data[uid] = None
+
+        for _name, uid, addresses, *_ in ENERGY_SENSOR_DEFINITIONS:
+            # Publish only a complete pair from this poll, never a partial total.
+            data[uid] = None
+            try:
+                tariffs = []
+                for address in addresses:
+                    result = await client.read_holding_registers(
+                        address=address, count=4, **self._slave_kwargs
+                    )
+                    if result.isError():
+                        raise ValueError(f"Error reading register {address}: {result}")
+                    tariffs.append(_decode_float64(result.registers))
+                total = sum(tariffs) / 1000
+                if not math.isfinite(total):
+                    raise ValueError("Combined energy counter is not finite")
+                data[uid] = total
+            except Exception as exc:
+                _LOGGER.warning("Error reading energy counter %s: %s", uid, exc)
 
         return data

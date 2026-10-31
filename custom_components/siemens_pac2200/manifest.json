@@ -1,7 +1,7 @@
 {
   "domain": "siemens_pac2200",
   "name": "Siemens PAC2200",
-  "version": "1.0.3",
+  "version": "1.1.0",
   "documentation": "https://github.com/AndriesMuylaert/siemens-pac2200",
   "issue_tracker": "https://github.com/AndriesMuylaert/siemens-pac2200/issues",
   "requirements": ["pymodbus>=3.6.9"],
