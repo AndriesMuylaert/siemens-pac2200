@@ -1,13 +1,19 @@
 {
   "domain": "siemens_pac2200",
   "name": "Siemens PAC2200",
-  "version": "1.0.3",
-  "documentation": "https://github.com/AndriesMuylaert/siemens-pac2200",
-  "issue_tracker": "https://github.com/AndriesMuylaert/siemens-pac2200/issues",
-  "requirements": ["pymodbus>=3.6.9"],
-  "dependencies": ["modbus"],
-  "codeowners": ["@AndriesMuylaert"],
-  "iot_class": "local_polling",
+  "codeowners": [
+    "@AndriesMuylaert"
+  ],
   "config_flow": true,
-  "integration_type": "device"
+  "dependencies": [
+    "modbus"
+  ],
+  "documentation": "https://github.com/AndriesMuylaert/siemens-pac2200",
+  "integration_type": "device",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/AndriesMuylaert/siemens-pac2200/issues",
+  "requirements": [
+    "pymodbus>=3.6.9"
+  ],
+  "version": "1.0.3"
 }
