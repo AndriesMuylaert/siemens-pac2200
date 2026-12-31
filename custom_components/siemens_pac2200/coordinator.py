@@ -84,6 +84,7 @@ class PAC2200Coordinator(DataUpdateCoordinator):
         from pymodbus.client import AsyncModbusTcpClient
 
         if self._client is None or not self._client.connected:
+            self._close_client()
             self._client = AsyncModbusTcpClient(
                 host=self._host,
                 port=self._port,
@@ -91,6 +92,9 @@ class PAC2200Coordinator(DataUpdateCoordinator):
                 timeout=5,
             )
             await self._client.connect()
+            # connect() reports failure by its state, it does not raise.
+            if not self._client.connected:
+                raise ConnectionError(f"no connection to {self._host}:{self._port}")
             if self._delay > 0:
                 await asyncio.sleep(self._delay)
 
@@ -100,11 +104,29 @@ class PAC2200Coordinator(DataUpdateCoordinator):
 
         return self._client
 
+    def _close_client(self) -> None:
+        """Close and discard the current Modbus client, if any."""
+        client, self._client = self._client, None
+        if client is not None:
+            client.close()
+
+    async def async_shutdown(self) -> None:
+        """Stop polling and close the Modbus connection."""
+        await super().async_shutdown()
+        self._close_client()
+
+    def _check_connection(self, client) -> None:
+        """Fail the whole poll once the connection is lost."""
+        if not client.connected:
+            self._close_client()
+            raise UpdateFailed("Connection to PAC2200 lost while reading")
+
     async def _async_update_data(self) -> dict[str, float | None]:
         """Read all sensor registers."""
         try:
             client = await self._get_client()
         except Exception as exc:
+            self._close_client()
             raise UpdateFailed(f"Connection to PAC2200 failed: {exc}") from exc
 
         data: dict[str, float | None] = {}
@@ -120,6 +142,7 @@ class PAC2200Coordinator(DataUpdateCoordinator):
                 else:
                     data[uid] = _decode_float32(result.registers)
             except Exception as exc:
+                self._check_connection(client)
                 _LOGGER.warning("Exception reading register %s: %s", address, exc)
                 data[uid] = None
 
@@ -140,6 +163,11 @@ class PAC2200Coordinator(DataUpdateCoordinator):
                     raise ValueError("Combined energy counter is not finite")
                 data[uid] = total
             except Exception as exc:
+                self._check_connection(client)
                 _LOGGER.warning("Error reading energy counter %s: %s", uid, exc)
+
+        if all(value is None for value in data.values()):
+            self._close_client()
+            raise UpdateFailed("PAC2200 returned no readable values")
 
         return data

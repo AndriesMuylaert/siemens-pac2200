@@ -1,5 +1,7 @@
 # Siemens PAC2200 – Home Assistant Integration
 
+**English** | [Deutsch](README.de.md)
+
 [![Open your Home Assistant instance and add this repository to HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=AndriesMuylaert&repository=siemens-pac2200&category=integration)
 
 [![HACS](https://img.shields.io/badge/HACS-Custom-orange.svg?style=for-the-badge&logo=homeassistantcommunitystore&logoColor=white)](https://hacs.xyz/)
@@ -133,7 +135,8 @@ No separate tariff entities or power-integration helpers are created.
 - Each total requires both tariff readings from the current poll. A Modbus error,
   missing/malformed reading, negative value, NaN, infinity, or nonfinite sum makes
   that total unknown (`None`); no zero, partial total, or cached prior total is substituted.
-  A connection failure marks the coordinator unavailable. Genuine zero counters are valid.
+  If the connection fails or drops during a poll, all sensors are unavailable until the
+  next successful poll. Genuine zero counters are valid.
 - Tariffs are read sequentially, not as an atomic meter snapshot. Four additional
   Modbus requests are made per successful poll. Meter/firmware support for these offsets
   must be verified on the target device; no live hardware validation is claimed here.
@@ -170,7 +173,10 @@ The icon displayed in HACS is fetched directly from GitHub. It will appear once 
 
 **Author:** [Andries Muylaert](https://github.com/AndriesMuylaert)
 
-**Contributors:** [bauffman](https://github.com/bauffman) – native grid import and export energy counters (v1.1.0)
+**Contributors:**
+
+- [bauffman](https://github.com/bauffman) – native grid import and export energy counters (v1.1.0)
+- [DrLippe](https://github.com/DrLippe) – Modbus connection handling improvements (v1.1.1)
 
 This integration was made possible with the help of **[Claude](https://claude.ai)** from [Anthropic](https://www.anthropic.com).
 
