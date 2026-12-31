@@ -12,6 +12,8 @@
 
 A HACS custom integration for the **Siemens SENTRON PAC2200** power meter using Modbus TCP.
 
+> *Siemens* and *SENTRON* are trademarks or registered trademarks of Siemens AG. This integration is an independent project and is not affiliated with or endorsed by Siemens. Use it at your own risk.
+
 ## Features
 
 | Measurement | HA Platform | Unit | Description |

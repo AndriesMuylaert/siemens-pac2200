@@ -12,6 +12,8 @@
 
 Eine benutzerdefinierte HACS-Integration für das Messgerät **Siemens SENTRON PAC2200** über Modbus TCP.
 
+> *Siemens* und *SENTRON* sind Marken oder eingetragene Marken der Siemens AG. Diese Integration ist ein unabhängiges Projekt und steht in keiner Verbindung zu Siemens; sie wird von Siemens weder unterstützt noch empfohlen. Die Nutzung erfolgt auf eigene Gefahr.
+
 ## Funktionen
 
 | Messgröße | HA-Plattform | Einheit | Beschreibung |
