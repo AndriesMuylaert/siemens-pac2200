@@ -100,7 +100,10 @@ class DecodeTests(unittest.TestCase):
 class PollTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.overrides = {}
-        self.client = SimpleNamespace(read_holding_registers=AsyncMock(side_effect=self.read))
+        self.client = SimpleNamespace(
+            connected=True, close=lambda: None,
+            read_holding_registers=AsyncMock(side_effect=self.read),
+        )
         self.subject = coordinator.PAC2200Coordinator(None, "offline", 502, 1, 0, 10)
         self.subject._get_client = AsyncMock(return_value=self.client)
         self.subject._slave_kwargs = {"device_id": 1}
