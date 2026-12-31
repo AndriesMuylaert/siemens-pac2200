@@ -13,7 +13,7 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import CONF_SLAVE, DOMAIN, SENSOR_DEFINITIONS
+from .const import DOMAIN, ENERGY_SENSOR_DEFINITIONS, SENSOR_DEFINITIONS
 from .coordinator import PAC2200Coordinator
 
 # Map device_class strings to HA SensorDeviceClass enum values
@@ -62,7 +62,9 @@ async def async_setup_entry(
             device_class=device_class,
             state_class=state_class,
         )
-        for name, uid_suffix, _address, unit, device_class, state_class in SENSOR_DEFINITIONS
+        for name, uid_suffix, _address, unit, device_class, state_class in (
+            SENSOR_DEFINITIONS + ENERGY_SENSOR_DEFINITIONS
+        )
     ]
 
     async_add_entities(entities)
@@ -102,5 +104,8 @@ class PAC2200Sensor(CoordinatorEntity, SensorEntity):
         value = self.coordinator.data.get(self._uid_suffix)
         if value is None:
             return None
+        # Preserve counter precision; display precision is configured separately.
+        if self._attr_device_class == SensorDeviceClass.ENERGY:
+            return value
         # Round to 3 decimal places to avoid floating-point noise
         return round(value, 3)

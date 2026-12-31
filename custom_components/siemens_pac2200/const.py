@@ -10,6 +10,12 @@ CONF_SLAVE = "slave"
 CONF_SCAN_INTERVAL = "scan_interval"
 CONF_DELAY = "delay"
 
+# Combined counters: (name, unique_id_suffix, tariff addresses, unit, device_class, state_class)
+ENERGY_SENSOR_DEFINITIONS = [
+    ("Grid Total Imported Energy", "EIMPORT", (801, 805), "kWh", "energy", "total_increasing"),
+    ("Grid Total Exported Energy", "EEXPORT", (809, 813), "kWh", "energy", "total_increasing"),
+]
+
 # (name, unique_id_suffix, address, unit, device_class, state_class)
 SENSOR_DEFINITIONS = [
     # Per-phase voltages L-N

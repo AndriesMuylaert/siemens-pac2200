@@ -24,8 +24,10 @@ A HACS custom integration for the **Siemens SENTRON PAC2200** power meter using 
 | **Frequency** | `sensor` | Hz | Grid frequency |
 | **Average Voltage** | `sensor` | V | Average L-N and L-L voltages |
 | **Average Current** | `sensor` | A | Average current across all phases |
+| **Imported Energy** | `sensor` | kWh | Native cumulative import, tariff 1 + tariff 2 |
+| **Exported Energy** | `sensor` | kWh | Native cumulative export, tariff 1 + tariff 2 |
 
-29 sensor entities in total, all updated at a configurable scan interval.
+31 sensor entities in total, all updated at a configurable scan interval.
 
 ## Requirements
 
@@ -66,7 +68,9 @@ All settings except IP address and port can be changed later via **Configure** i
 
 ## Modbus Register Map
 
-All registers are **Holding Registers** with data type **float32** (2 registers each), communicated over **Modbus TCP** (framer: socket).
+All registers are **Holding Registers**, communicated over **Modbus TCP** (framer: socket).
+The instantaneous measurements below use **float32** (2 registers each).
+Addresses are passed directly as Modbus offsets, without subtracting one.
 
 | Sensor | Address | Unit | Device Class |
 |---|---|---|---|
@@ -100,6 +104,58 @@ All registers are **Holding Registers** with data type **float32** (2 registers 
 | Total Reactive Power | 67 | var | reactive_power |
 | Total Power Factor | 69 | – | power_factor |
 
+### Native cumulative energy
+
+| Meter counter | Holding register offset | Type | Raw unit |
+|---|---|---|---|
+| Imported active energy, tariff 1 | 801 | Float64, 4 registers | Wh |
+| Imported active energy, tariff 2 | 805 | Float64, 4 registers | Wh |
+| Exported active energy, tariff 1 | 809 | Float64, 4 registers | Wh |
+| Exported active energy, tariff 2 | 813 | Float64, 4 registers | Wh |
+
+Counters use big-endian bytes and high word first. The integration exposes:
+
+- **Grid Total Imported Energy** (`EIMPORT` unique-ID suffix): `(801 + 805) / 1000` kWh.
+- **Grid Total Exported Energy** (`EEXPORT` unique-ID suffix): `(809 + 813) / 1000` kWh.
+
+Here the sums refer to decoded counter values, not register addresses. Both sensors
+have device class `energy` and state class `total_increasing`, suitable for selection
+as grid consumption and return-to-grid respectively in HA's Energy dashboard.
+Actual entity IDs depend on HA's entity registry; the suffixes above are not entity IDs.
+No separate tariff entities or power-integration helpers are created.
+
+#### Limitations and failure handling
+
+- These are the meter's cumulative counters, not energy integrated from instantaneous
+  power by HA. Their initial baseline includes the meter's existing history, including
+  any history recorded before an L1 polarity/wiring correction. This integration does
+  **not** repair that history, subtract a baseline, or correct meter wiring/sign errors.
+- Each total requires both tariff readings from the current poll. A Modbus error,
+  missing/malformed reading, negative value, NaN, infinity, or nonfinite sum makes
+  that total unknown (`None`); no zero, partial total, or cached prior total is substituted.
+  A connection failure marks the coordinator unavailable. Genuine zero counters are valid.
+- Tariffs are read sequentially, not as an atomic meter snapshot. Four additional
+  Modbus requests are made per successful poll. Meter/firmware support for these offsets
+  must be verified on the target device; no live hardware validation is claimed here.
+- Counter decreases are passed through. HA's `total_increasing` semantics interpret
+  decreases as resets; meter resets or reconfiguration can therefore affect statistics.
+- Native counter precision is retained; the entity's suggested display precision is
+  two decimal places. Existing instantaneous sensors retain their previous rounding.
+- Adding these sensors does not migrate or correct existing Energy dashboard statistics.
+  Avoid counting the same energy twice by selecting both old helpers and these sensors.
+
+## Offline tests
+
+From the repository root, using Python's standard library only:
+
+```sh
+python3 -m unittest discover -s tests -v
+```
+
+Tests exercise real decoding, polling and entity setup code with lightweight HA stubs
+and mocked Modbus responses. They require neither installed Home Assistant/pymodbus
+nor a meter connection, and do not replace a live HA compatibility test.
+
 ## PAC2200 Modbus Setup
 
 1. On the PAC2200 front panel or via its web interface: enable **Modbus TCP** under the communication settings
@@ -113,6 +169,8 @@ The icon displayed in HACS is fetched directly from GitHub. It will appear once 
 ## Credits
 
 **Author:** [Andries Muylaert](https://github.com/AndriesMuylaert)
+
+**Contributors:** [bauffman](https://github.com/bauffman) – native grid import and export energy counters (v1.1.0)
 
 This integration was made possible with the help of **[Claude](https://claude.ai)** from [Anthropic](https://www.anthropic.com).
 
