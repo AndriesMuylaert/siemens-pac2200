@@ -13,7 +13,12 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN, ENERGY_SENSOR_DEFINITIONS, SENSOR_DEFINITIONS
+from .const import (
+    DOMAIN,
+    ENERGY_SENSOR_DEFINITIONS,
+    SENSOR_DEFINITIONS,
+    TARIFF_SENSOR_DEFINITIONS,
+)
 from .coordinator import PAC2200Coordinator
 
 # Map device_class strings to HA SensorDeviceClass enum values
@@ -63,7 +68,7 @@ async def async_setup_entry(
             state_class=state_class,
         )
         for name, uid_suffix, _address, unit, device_class, state_class in (
-            SENSOR_DEFINITIONS + ENERGY_SENSOR_DEFINITIONS
+            SENSOR_DEFINITIONS + ENERGY_SENSOR_DEFINITIONS + TARIFF_SENSOR_DEFINITIONS
         )
     ]
 

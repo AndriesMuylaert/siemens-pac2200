@@ -10,7 +10,12 @@ from datetime import timedelta
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .const import DOMAIN, ENERGY_SENSOR_DEFINITIONS, SENSOR_DEFINITIONS
+from .const import (
+    DOMAIN,
+    ENERGY_SENSOR_DEFINITIONS,
+    SENSOR_DEFINITIONS,
+    TARIFF_SENSOR_DEFINITIONS,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -146,25 +151,34 @@ class PAC2200Coordinator(DataUpdateCoordinator):
                 _LOGGER.warning("Exception reading register %s: %s", address, exc)
                 data[uid] = None
 
-        for _name, uid, addresses, *_ in ENERGY_SENSOR_DEFINITIONS:
-            # Publish only a complete pair from this poll, never a partial total.
+        # Each tariff counter is read once and published on its own (in kWh).
+        tariff_wh: dict[int, float | None] = {}
+        for _name, uid, address, *_ in TARIFF_SENSOR_DEFINITIONS:
+            tariff_wh[address] = None
             data[uid] = None
             try:
-                tariffs = []
-                for address in addresses:
-                    result = await client.read_holding_registers(
-                        address=address, count=4, **self._slave_kwargs
-                    )
-                    if result.isError():
-                        raise ValueError(f"Error reading register {address}: {result}")
-                    tariffs.append(_decode_float64(result.registers))
-                total = sum(tariffs) / 1000
-                if not math.isfinite(total):
-                    raise ValueError("Combined energy counter is not finite")
-                data[uid] = total
+                result = await client.read_holding_registers(
+                    address=address, count=4, **self._slave_kwargs
+                )
+                if result.isError():
+                    raise ValueError(f"Error reading register {address}: {result}")
+                tariff_wh[address] = _decode_float64(result.registers)
+                data[uid] = tariff_wh[address] / 1000
             except Exception as exc:
                 self._check_connection(client)
                 _LOGGER.warning("Error reading energy counter %s: %s", uid, exc)
+
+        for _name, uid, addresses, *_ in ENERGY_SENSOR_DEFINITIONS:
+            # Publish only a complete pair from this poll, never a partial total.
+            data[uid] = None
+            tariffs = [tariff_wh.get(address) for address in addresses]
+            if any(value is None for value in tariffs):
+                continue
+            total = sum(tariffs) / 1000
+            if not math.isfinite(total):
+                _LOGGER.warning("Combined energy counter %s is not finite", uid)
+                continue
+            data[uid] = total
 
         if all(value is None for value in data.values()):
             self._close_client()

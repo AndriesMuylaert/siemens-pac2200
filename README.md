@@ -30,8 +30,9 @@ A HACS custom integration for the **Siemens SENTRON PAC2200** power meter using 
 | **Average Current** | `sensor` | A | Average current across all phases |
 | **Imported Energy** | `sensor` | kWh | Native cumulative import, tariff 1 + tariff 2 |
 | **Exported Energy** | `sensor` | kWh | Native cumulative export, tariff 1 + tariff 2 |
+| **Energy per tariff** | `sensor` | kWh | Import and export, tariff 1 and tariff 2 separately |
 
-31 sensor entities in total, all updated at a configurable scan interval.
+35 sensor entities in total, all updated at a configurable scan interval.
 
 ## Requirements
 
@@ -68,7 +69,7 @@ Go to **Settings → Devices & Services → Add Integration** and search for *Si
 | Connection Delay | `2` s | 0–30 s | Wait after connecting before first read |
 | Scan Interval | `10` s | 5–3600 s | Poll frequency |
 
-All settings except IP address and port can be changed later via **Configure** in the integration card.
+Delay and scan interval can be changed later via **Configure** in the integration card. To change the IP address, port or unit ID, open the integration card, click **⋮** and choose **Reconfigure**; the sensors and their history are kept.
 
 ## Modbus Register Map
 
@@ -121,12 +122,13 @@ Counters use big-endian bytes and high word first. The integration exposes:
 
 - **Grid Total Imported Energy** (`EIMPORT` unique-ID suffix): `(801 + 805) / 1000` kWh.
 - **Grid Total Exported Energy** (`EEXPORT` unique-ID suffix): `(809 + 813) / 1000` kWh.
+- **Grid Imported Energy Tariff 1 / 2** (`EIMPORT_T1`, `EIMPORT_T2`) and **Grid Exported Energy Tariff 1 / 2** (`EEXPORT_T1`, `EEXPORT_T2`): each counter on its own, in kWh.
 
-Here the sums refer to decoded counter values, not register addresses. Both sensors
+Here the sums refer to decoded counter values, not register addresses. All six sensors
 have device class `energy` and state class `total_increasing`, suitable for selection
 as grid consumption and return-to-grid respectively in HA's Energy dashboard.
 Actual entity IDs depend on HA's entity registry; the suffixes above are not entity IDs.
-No separate tariff entities or power-integration helpers are created.
+Each counter is read once per poll; the totals are the sums of the same readings. No power-integration helpers are created.
 
 #### Limitations and failure handling
 
@@ -178,7 +180,7 @@ The icon displayed in HACS is fetched directly from GitHub. It will appear once 
 **Contributors:**
 
 - [bauffman](https://github.com/bauffman) – native grid import and export energy counters (v1.1.0)
-- [DrLippe](https://github.com/DrLippe) – Modbus connection handling improvements (v1.1.1)
+- [DrLippe](https://github.com/DrLippe) – Modbus connection handling improvements (v1.1.1), energy sensors per tariff (v1.2.0)
 
 This integration was made possible with the help of **[Claude](https://claude.ai)** from [Anthropic](https://www.anthropic.com).
 

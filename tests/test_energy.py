@@ -124,7 +124,12 @@ class PollTests(unittest.IsolatedAsyncioTestCase):
         data = await self.subject._async_update_data()
         self.assertEqual(data["EIMPORT"], 125.456125)
         self.assertEqual(data["EEXPORT"], 5.25)
-        self.assertEqual(len(data), 31)
+        self.assertEqual(data["EIMPORT_T1"], 123.456125)
+        self.assertEqual(data["EIMPORT_T2"], 2.0)
+        self.assertEqual(data["EEXPORT_T1"], 5.0)
+        self.assertEqual(data["EEXPORT_T2"], 0.25)
+        self.assertEqual(len(data), 35)
+        # The tariff sensors reuse the reads of the totals: still 29 + 4 requests.
         self.assertEqual(self.client.read_holding_registers.await_count, 33)
         for _, uid, *_ in const.SENSOR_DEFINITIONS:
             self.assertEqual(data[uid], 230.0)
@@ -145,6 +150,12 @@ class PollTests(unittest.IsolatedAsyncioTestCase):
                     bad, good = ("EIMPORT", "EEXPORT") if address < 809 else ("EEXPORT", "EIMPORT")
                     self.assertIsNone(data[bad])
                     self.assertIsNotNone(data[good])
+                    tariff_uid = {801: "EIMPORT_T1", 805: "EIMPORT_T2",
+                                  809: "EEXPORT_T1", 813: "EEXPORT_T2"}[address]
+                    partner_uid = {801: "EIMPORT_T2", 805: "EIMPORT_T1",
+                                   809: "EEXPORT_T2", 813: "EEXPORT_T1"}[address]
+                    self.assertIsNone(data[tariff_uid])
+                    self.assertIsNotNone(data[partner_uid])
         self.overrides = {}
         self.assertEqual((await self.subject._async_update_data())["EIMPORT"], 125.456125)
 
@@ -166,16 +177,21 @@ class PollTests(unittest.IsolatedAsyncioTestCase):
         hass = SimpleNamespace(data={const.DOMAIN: {entry.entry_id: self.subject}})
         entities = []
         await sensor.async_setup_entry(hass, entry, entities.extend)
-        self.assertEqual(len(entities), 31)
+        self.assertEqual(len(entities), 35)
         self.assertEqual(const.DOMAIN, "siemens_pac2200")
-        for entity, definition in zip(entities, const.SENSOR_DEFINITIONS + const.ENERGY_SENSOR_DEFINITIONS):
+        definitions = (const.SENSOR_DEFINITIONS + const.ENERGY_SENSOR_DEFINITIONS
+                       + const.TARIFF_SENSOR_DEFINITIONS)
+        for entity, definition in zip(entities, definitions, strict=True):
             self.assertEqual(entity._attr_unique_id, f"existing-entry_{definition[1]}")
             self.assertEqual(entity._attr_name, definition[0])
-        for entity in entities[-2:]:
+        by_uid = {entity._uid_suffix: entity for entity in entities}
+        for uid in ("EIMPORT", "EEXPORT", "EIMPORT_T1", "EIMPORT_T2", "EEXPORT_T1", "EEXPORT_T2"):
+            entity = by_uid[uid]
             self.assertEqual(entity._attr_native_unit_of_measurement, "kWh")
             self.assertEqual(entity._attr_device_class, "energy")
             self.assertEqual(entity._attr_state_class, "total_increasing")
-        imported = entities[-2]
+        self.assertEqual(by_uid["EEXPORT_T2"].native_value, 0.25)
+        imported = by_uid["EIMPORT"]
         self.assertEqual(imported.native_value, 125.456125)
         for data in ({"EIMPORT": None}, {}, None):
             self.subject.data = data

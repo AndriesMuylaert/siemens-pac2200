@@ -30,8 +30,9 @@ Eine benutzerdefinierte HACS-Integration für das Messgerät **Siemens SENTRON P
 | **Mittlerer Strom** | `sensor` | A | Mittlerer Strom über alle Phasen |
 | **Bezogene Energie** | `sensor` | kWh | Zählerstand des Messgeräts für den Bezug, Tarif 1 + Tarif 2 |
 | **Eingespeiste Energie** | `sensor` | kWh | Zählerstand des Messgeräts für die Einspeisung, Tarif 1 + Tarif 2 |
+| **Energie je Tarif** | `sensor` | kWh | Bezug und Einspeisung, Tarif 1 und Tarif 2 einzeln |
 
-Insgesamt 31 Sensor-Entitäten, die alle im einstellbaren Abfrageintervall aktualisiert werden.
+Insgesamt 35 Sensor-Entitäten, die alle im einstellbaren Abfrageintervall aktualisiert werden.
 
 Die Oberfläche der Integration und die Sensornamen in Home Assistant sind auf Englisch.
 
@@ -70,7 +71,7 @@ Gehe zu **Einstellungen → Geräte & Dienste → Integration hinzufügen** und 
 | Verbindungsverzögerung | `2` s | 0–30 s | Wartezeit nach dem Verbinden bis zum ersten Lesen |
 | Abfrageintervall | `10` s | 5–3600 s | Häufigkeit der Abfrage |
 
-Alle Einstellungen außer IP-Adresse und Port können später über **Konfigurieren** auf der Karte der Integration geändert werden.
+Verzögerung und Abfrageintervall können später über **Konfigurieren** auf der Karte der Integration geändert werden. Um IP-Adresse, Port oder Unit-ID zu ändern, öffne die Karte der Integration, klicke auf **⋮** und wähle **Neu konfigurieren**; die Sensoren und ihre Historie bleiben erhalten.
 
 ## Modbus-Registerübersicht
 
@@ -123,12 +124,13 @@ Die Zähler verwenden die Byte-Reihenfolge Big-Endian mit dem höchstwertigen Wo
 
 - **Grid Total Imported Energy** (Suffix der eindeutigen ID: `EIMPORT`): `(801 + 805) / 1000` kWh.
 - **Grid Total Exported Energy** (Suffix der eindeutigen ID: `EEXPORT`): `(809 + 813) / 1000` kWh.
+- **Grid Imported Energy Tariff 1 / 2** (`EIMPORT_T1`, `EIMPORT_T2`) und **Grid Exported Energy Tariff 1 / 2** (`EEXPORT_T1`, `EEXPORT_T2`): jeder Zähler einzeln, in kWh.
 
-Addiert werden dabei die dekodierten Zählerstände, nicht die Registeradressen. Beide Sensoren
+Addiert werden dabei die dekodierten Zählerstände, nicht die Registeradressen. Alle sechs Sensoren
 haben die Geräteklasse `energy` und die Zustandsklasse `total_increasing` und eignen sich damit
 im Energie-Dashboard von HA als Netzbezug bzw. Netzeinspeisung.
 Die tatsächlichen Entitäts-IDs hängen von der Entitätsregistrierung in HA ab; die oben genannten Suffixe sind keine Entitäts-IDs.
-Es werden keine eigenen Entitäten je Tarif und keine Helfer zur Leistungsintegration angelegt.
+Jeder Zähler wird pro Abfrage einmal gelesen; die Summen entstehen aus denselben Werten. Helfer zur Leistungsintegration werden nicht angelegt.
 
 #### Einschränkungen und Fehlerbehandlung
 
@@ -180,7 +182,7 @@ Das in HACS angezeigte Symbol wird direkt von GitHub geladen. Es erscheint, soba
 **Beiträge:**
 
 - [bauffman](https://github.com/bauffman) – Energiezähler des Messgeräts für Netzbezug und Netzeinspeisung (v1.1.0)
-- [DrLippe](https://github.com/DrLippe) – Verbesserungen der Modbus-Verbindung (v1.1.1)
+- [DrLippe](https://github.com/DrLippe) – Verbesserungen der Modbus-Verbindung (v1.1.1), Energiesensoren je Tarif (v1.2.0)
 
 Diese Integration wurde mit Hilfe von **[Claude](https://claude.ai)** von [Anthropic](https://www.anthropic.com) ermöglicht.
 

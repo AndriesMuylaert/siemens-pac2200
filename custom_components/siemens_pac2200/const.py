@@ -16,6 +16,15 @@ ENERGY_SENSOR_DEFINITIONS = [
     ("Grid Total Exported Energy", "EEXPORT", (809, 813), "kWh", "energy", "total_increasing"),
 ]
 
+# Single tariff counters (name, unique_id_suffix, address, unit, device_class, state_class).
+# Read once per poll; the combined counters above are the sums of these pairs.
+TARIFF_SENSOR_DEFINITIONS = [
+    ("Grid Imported Energy Tariff 1", "EIMPORT_T1", 801, "kWh", "energy", "total_increasing"),
+    ("Grid Imported Energy Tariff 2", "EIMPORT_T2", 805, "kWh", "energy", "total_increasing"),
+    ("Grid Exported Energy Tariff 1", "EEXPORT_T1", 809, "kWh", "energy", "total_increasing"),
+    ("Grid Exported Energy Tariff 2", "EEXPORT_T2", 813, "kWh", "energy", "total_increasing"),
+]
+
 # (name, unique_id_suffix, address, unit, device_class, state_class)
 SENSOR_DEFINITIONS = [
     # Per-phase voltages L-N
