@@ -1,0 +1,44 @@
+You are building a HACS custom integration for Home Assistant called "Siemens PAC2200".
+Repository: AndriesMuylaert/siemens-pac2200. Integration folder: custom_components/siemens_pac2200 (domain siemens_pac2200). Also deliver README.md (English) and README.de.md (German), hacs.json, LICENSE (MIT, Andries Muylaert), icon.svg, logo.svg, brand images, GitHub workflows and tests.
+
+GOAL
+Read a Siemens SENTRON PAC2200 power meter over Modbus TCP: 29 instantaneous measurements plus the meter's own cumulative energy counters (import and export, per tariff and combined), usable in the Energy dashboard.
+
+HOME ASSISTANT
+Core 2026.12 (README requirement: Core 2026.3+). manifest.json keys in this order: domain, name "Siemens PAC2200", codeowners ["@AndriesMuylaert"], config_flow true, dependencies ["modbus"], documentation, integration_type device, iot_class local_polling, issue_tracker, requirements ["pymodbus>=3.6.9"], version (last released 1.2.0). hacs.json: name "Siemens PAC2200", content_in_root false, render_readme true, homeassistant "2024.1.0". One sensor platform fed by one DataUpdateCoordinator. Device: identifiers (domain, "<host>:<port>"), name "Siemens PAC2200 (<host>)", manufacturer "Siemens", model "SENTRON PAC2200", configuration_url http://<host>. Entities use has_entity_name, unique_id <entry_id>_<suffix>.
+
+CONFIGURATION
+- User step (selectors in box mode): host (text), port 502 (1-65535), slave = "Unit ID (Modbus slave ID)" 1 (1-247), delay 2 s (0-30, wait after connecting before the first read), scan_interval 10 s (5-3600). Entry unique_id "<host>:<port>:<slave>", abort already_configured. Connection test: a plain TCP connection to host:port within 5 s, error cannot_connect. Title "PAC2200 @ <host>".
+- Options flow: delay and scan_interval (options override data; changing them reloads the entry).
+- Reconfigure step (Reconfigure in the three-dot menu): host, port and unit ID, prefilled with the current values. Refuse a combination that another entry already uses (error already_configured), test the connection, move the device registry identifier to the new host:port, update data and unique_id, reload, abort reconfigure_successful. The entry, device, entities and history are kept.
+- strings.json and translations/en.json are identical and hold the user, reconfigure and init steps, errors and aborts.
+
+MODBUS
+- AsyncModbusTcpClient with FramerType.SOCKET and a 5 s timeout, reused between polls. connect() does not raise, so check connected afterwards. After a lost connection close the client and fail the poll (all sensors unavailable until the next good poll); close it on shutdown.
+- pymodbus renamed slave= to device_id= in 3.12: detect the keyword from the signature of ModbusClientMixin.read_holding_registers.
+- Holding registers, addresses used as given (no minus one). Instantaneous values: float32, 2 registers, big endian. A failing register gives None for that sensor only. If nothing at all is readable, fail the poll.
+
+SENSORS (35; name, suffix, address, unit, device class; state class measurement unless noted)
+- Voltage L-N: "Grid Voltage L1-N" VL1N 1, L2-N VL2N 3, L3-N VL3N 5 (V). Voltage L-L: L1-L2 VL1L2 7, L2-L3 VL2L3 9, L3-L1 VL3L1 11.
+- Current: "Grid Current L1" IL1 13, IL2 15, IL3 17 (A).
+- Apparent power SAL1 19, SAL2 21, SAL3 23 (VA); active power PAL1 25, PAL2 27, PAL3 29 (W); reactive power QAL1 31, QAL2 33, QAL3 35 (var); power factor PFL1 37, PFL2 39, PFL3 41 (no unit).
+- Frequency FREQ 55 (Hz); average voltage L-N VAVGLN 57, L-L VAVGLL 59; average current IAVG 61; totals STOT 63 (VA), PTOT 65 (W), QTOT 67 (var), PFTOT 69.
+- Energy counters, float64 (4 registers, big endian, high word first) in Wh, published in kWh, device class energy, state class total_increasing: "Grid Imported Energy Tariff 1" EIMPORT_T1 801, "Tariff 2" EIMPORT_T2 805, "Grid Exported Energy Tariff 1" EEXPORT_T1 809, "Tariff 2" EEXPORT_T2 813. Each is read once per poll.
+- "Grid Total Imported Energy" EIMPORT = T1 + T2 of 801 / 805, "Grid Total Exported Energy" EEXPORT = 809 + 813, computed from the same readings. A total is only published when both halves of this poll are valid: a Modbus error, malformed answer, negative value, NaN, infinity or non-finite sum makes it None, never zero, partial or a cached value. Genuine zero is valid.
+- Suggested display precision 2. Energy values keep full precision; other values are rounded to 3 decimals.
+
+README (English, with a German translation README.de.md and a language switch line at the top)
+Title "Siemens PAC2200 – Home Assistant Integration". Under it: the my.home-assistant HACS repository button, then HACS Custom, Home Assistant Custom Integration and Buy Me A Coffee (AndriesMuylaert) badges in for-the-badge style, no "Default" badge. The Claude line: "This integration was made possible with the help of Claude from Anthropic." Trademark notice: *Siemens* and *SENTRON* are trademarks or registered trademarks of Siemens AG; independent project, not affiliated with or endorsed by Siemens; use at your own risk. Sections: Features table, Requirements, Installation via HACS (one-click and manual), Configuration table with the Reconfigure note, Modbus register map, native cumulative energy (formulas, suffixes, Energy dashboard use), limitations and failure handling (meter history is not repaired, tariffs are not an atomic snapshot, decreases are treated as resets by Home Assistant, avoid counting energy twice), offline tests, PAC2200 Modbus setup, HACS icon note, Credits (contributors bauffman: energy counters v1.1.0; DrLippe: connection handling v1.1.1 and per-tariff sensors v1.2.0), Support with docs/buymeacoffee-qr.png, "© Andries Muylaert – MIT License".
+
+BRANDING
+custom_components/siemens_pac2200/brand holds icon.png (256), icon@2x.png (512), logo.png, logo@2x.png, dark_logo.png and dark_logo@2x.png, rendered from the original icon.svg (a generic meter, not Siemens artwork). The logo is landscape and differs from the icon, or hassfest warns: the icon, then "SENTRON® PAC2200" with the subtitle "Power meter integration"; dark variants use light text.
+
+WORKFLOWS
+- validate.yaml: on push, pull_request, workflow_dispatch and weekly; jobs hassfest (home-assistant/actions/hassfest@master) and hacs (hacs/action@main, category integration). Both must pass without warnings.
+- release.yaml: on push to main touching manifest.json, and workflow_dispatch; reads version from manifest.json and, when release v<version> does not exist, runs gh release create v<version> --generate-notes.
+
+QUALITY
+- Offline tests with the standard library only (unittest, lightweight HA stubs, mocked Modbus), run with python3 -m unittest discover -s tests: float64 decoding (known words, invalid counters), totals and tariff sensors, a bad tariff never gives a partial or stale total, zero is valid and overflow is not, connection failure, entity metadata and unique IDs, failed connect, lost connection and recovery, no readable values, connection reuse and close on shutdown, and the reconfigure flow (prefilled form, unit ID change keeps entry and device, host change moves the device, duplicate refused, unreachable device changes nothing). No live hardware validation is claimed.
+- Note: HACS did not accept this repository into the default store because powerassistant/ha-siemens-sentron already covers the PAC2200; the integration stays available as a custom repository.
+- Do not commit __pycache__ or .pyc files.
+- Work on a branch, run the tests and the validate workflow, then merge to main when asked. Releases are made by the repository owner: raise the version only after validation passed, because the push publishes the release.
